@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ultimate Racing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#070d18;color:white;font-family:Arial;overflow:hidden;touch-action:none}
+canvas{width:100vw;height:100vh;display:block}
+#hud{position:absolute;top:10px;width:100%;display:flex;justify-content:space-around;pointer-events:none}
+.info{background:#101e32dd;padding:10px;border:1px solid #00d9ff;border-radius:12px}
+#controls{position:absolute;bottom:20px;width:100%;display:flex;justify-content:space-around;align-items:center}
+button{width:72px;height:72px;border-radius:50%;border:2px solid #00d9ff;background:#102b43;color:white;font-weight:bold;font-size:17px;touch-action:none}
+#gas{background:#087b42}
+#brake{background:#a51e30}
+#screen{position:absolute;inset:0;background:#020814ed;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px}
+#screen h1{color:#00e5ff;font-size:30px;text-shadow:0 0 15px #00cfff}
+#screen button{width:200px;height:55px;border-radius:14px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="info">🏆 المرحلة <span id="level">1</span></div>
+ <div class="info">⚡ <span id="speed">0</span> كم/س</div>
+ <div class="info">🏁 <span id="laps">0</span>/3</div>
+</div>
+<div id="controls">
+ <button id="left">◀</button>
+ <button id="brake">فرامل</button>
+ <button id="gas">بنزين</button>
+ <button id="right">▶</button>
+</div>
+<div id="screen">
+ <h1>🏎️ ULTIMATE RACING</h1>
+ <h2>استعد لتكون بطل السباق!</h2>
+ <p>اكسب المراحل وافتح عربيات أسطورية جديدة.</p>
+ <button onclick="start()">ابدأ السباق 🚦</button>
+</div>
+<script>
+const c=document.getElementById("game"),ctx=c.getContext("2d");
+function resize(){c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+resize();onresize=resize;
+
+let level=1,speed=0,x=0,laps=0,progress=0,running=false;
+let keys={gas:false,brake:false,left:false,right:false};
+let enemies=[];
+let colors=["#00dfff","#ff3030","#eeeeee","#ffc400","#a34cff","#13ed9b","#ff6a00"];
+const $=id=>document.getElementById(id);
+["gas","brake","left","right"].forEach(k=>{
+ $(k).onpointerdown=e=>{e.preventDefault();keys[k]=true};
+ $(k).onpointerup=$(k).onpointercancel=$(k).onpointerleave=()=>keys[k]=false;
+});
+
+function start(){
+ $("screen").classList.add("hidden");
+ speed=0;x=0;laps=0;progress=0;
+ enemies=Array.from({length:5},(_,i)=>({x:Math.random()-.5,z:300+i*250}));
+ running=true;
+ requestAnimationFrame(loop);
+}
+function car(x,y,w,color){
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle="#08090c";ctx.fillRect(-w*.5,-w*.45,w,w*1.2);
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.moveTo(-w*.4,w*.5);ctx.lineTo(-w*.33,-w*.5);
+ ctx.lineTo(-w*.2,-w*.8);ctx.lineTo(w*.2,-w*.8);
+ ctx.lineTo(w*.33,-w*.5);ctx.lineTo(w*.4,w*.5);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="#12243a";ctx.fillRect(-w*.25,-w*.53,w*.5,w*.3);
+ ctx.fillStyle="#fff";ctx.fillRect(-w*.35,w*.35,w*.18,w*.09);ctx.fillRect(w*.17,w*.35,w*.18,w*.09);
+ ctx.restore();
+}
+function draw(){
+ let w=innerWidth,h=innerHeight,hor=h*.3;
+ let sky=ctx.createLinearGradient(0,0,0,hor);
+ sky.addColorStop(0,"#061329");sky.addColorStop(1,"#267da5");
+ ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ ctx.fillStyle="#17612e";ctx.fillRect(0,hor,w,h-hor);
+ ctx.fillStyle="#5a6472";ctx.fillRect(0,hor,w,hor*.6);
+ for(let i=0;i<50;i++){
+ ctx.fillStyle=["#ffdb37","#ff354c","#fff","#00eaff"][i%4];
+ ctx.fillRect(i*w/50,hor+8,4,22);
+ }
+ for(let y=hor;y<h;y+=3){
+ let t=(y-hor)/(h-hor);
+ let width=80+t*w*.83;
+ let center=w/2+Math.sin(progress*.001+t*2)*t*80;
+ ctx.fillStyle="#35393f";ctx.fillRect(center-width/2,y,width,4);
+ ctx.fillStyle="#fff";ctx.fillRect(center-width/2,y,4,4);
+ ctx.fillRect(center+width/2-4,y,4,4);
+ if(Math.floor(y/35)%2===0){
+ ctx.fillStyle="#ffdf32";ctx.fillRect(center-2,y,4,Math.max(1,t*10));
+ }
+ }
+ enemies.forEach(e=>{
+ e.z-=speed*.7;
+ if(e.z<0){e.z=1400;e.x=Math.random()*1.5-.75}
+ let t=1-e.z/1400;
+ if(t>0)car(w/2+e.x*w*.3,hor+t*h*.72,18+t*40,"#ff3030");
+ });
+ car(w/2+x*w*.35,h*.83,Math.max(35,w*.075),colors[Math.min(level-1,6)]);
+}
+function win(){
+ running=false;
+ level++;
+ $("screen").classList.remove("hidden");
+ $("screen").innerHTML=`
+ <h1>🏆 فزت بالسباق!</h1>
+ <h2>🚗 فتحت عربية جديدة!</h2>
+ <div style="font-size:70px">${["🏎️","🚘","🏁","🚀","🏎️"][Math.min(level-2,4)]}</div>
+ <p>المرحلة القادمة أصعب وأسرع!</p>
+ <button onclick="start()">السباق التالي 🚀</button>`;
+ if(level>7)finish();
+}
+function finish(){
+ running=false;
+ $("screen").innerHTML=`
+ <div style="font-size:85px">🏆</div>
+ <h1>أنت بطل السباق العالمي!</h1>
+ <h2>🥇 ULTIMATE CHAMPION 🥇</h2>
+ <div style="font-size:75px">🏎️</div>
+ <h2>امتلكت أقوى عربية أسطورية!</h2>
+ <p>⭐ أكملت جميع المراحل السبعة ⭐</p>
+ <p>كل السباقات أصبحت ملكك!</p>
+ <button onclick="level=1;start()">العب من جديد 🔥</button>`;
+}
+function loop(){
+ if(!running)return;
+ if(keys.gas)speed=Math.min(220,speed+1);
+ else speed=Math.max(0,speed-.25);
+ if(keys.brake)speed=Math.max(0,speed-3);
+ if(keys.left)x=Math.max(-.85,x-.025);
+ if(keys.right)x=Math.min(.85,x+.025);
+ progress+=speed*.5;
+ if(progress>=1000){
+ progress=0;laps++;
+ $("laps").textContent=laps;
+ if(laps>=3){win();return}
+ }
+ $("speed").textContent=Math.floor(speed);
+ $("level").textContent=level;
+ draw();
+ requestAnimationFrame(loop);
+}
+draw();
+</script>
+</body>
+</html>
